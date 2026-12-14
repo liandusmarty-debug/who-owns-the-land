@@ -52,6 +52,12 @@ EPSG:2048 (Lo19, metres). Intermediate files are GeoParquet, which is columnar, 
 - Leaflet's **canvas renderer** draws thousands of polygons without creating thousands of DOM nodes.
 - The data ships as `window.WOTL = {...}` in a `<script>`, so the map opens from `file://` and
   from any static host (GitHub Pages, Netlify, an S3 bucket, a USB stick).
+- **Shareable links** use the URL hash: `#sal=<code>` selects an area and `&view=own` opens the ownership
+  layer. The hash works from `file://` and needs no server routing. Selecting, searching and switching layers keep it current.
+- **Compare to city:** city medians per indicator are computed in the browser from areas that aren't
+  suppressed, so they always match the published data.
+- **Print:** `@media print` hides the map and controls and expands *About this data*, so a printed or
+  PDF profile always carries the method, caveats and a link back.
 - The OSM basemap is optional context. If it can't load, the map still works.
 - The layout is responsive (side panel on desktop, bottom panel on phones), has a dark mode, and
   uses no web fonts.
@@ -67,8 +73,8 @@ gzipped by any static host.
 1. **Confirm sources.** Fill in URLs and licences in `config/pipeline.toml`, download the real data, and map
    Stats SA column names in `[census.column_map]`. Check the column aliases in `clean.py` against the real layers.
 2. **First real build.** Check SAL code matching rates, the suppression count and the overlay sanity checks.
-3. **Front-end polish.** Plain-language explainer, "compare to city" view, shareable URL per area
-   (`#sal=…`), print-friendly area profile.
+3. **Front-end polish.** ~~"Compare to city" view, shareable URL per area (`#sal=…`), print-friendly
+   area profile~~ (done). Still to do: plain-language explainer.
 4. **Scale-up options if needed:** split `areas.js` per ward and load on demand; switch to
    FlatGeobuf/PMTiles; use DuckDB-spatial for national-scale joins.
 5. **Beyond Cape Town:** the stages are city-agnostic. New municipalities need only config and sources.

@@ -60,6 +60,9 @@ profiles for priority areas.
 | See who owns the land | Choose **Who owns it**. Each colour is the main owner type. |
 | Find a place | Type a settlement or ward name in the search box. |
 | See an area's details | Tap the area. Its profile opens in the side panel (below the map on phones). |
+| Compare with the city | Each bar has a thin mark at the **city median**. A bar past the mark is worse than most of the city. |
+| Share an area | Tap **Share link**. The link opens the map on that area. |
+| Print or save a profile | Tap **Print profile**. You get one clean page with figures, ownership, method and caveats. Choose *Save as PDF* to keep it. |
 | Understand the limits | Open **About this data** at the bottom of the panel. |
 
 Grey areas have too few households to show figures safely (see [Privacy](#privacy-first)).
@@ -200,7 +203,7 @@ data/, outputs/        git-ignored, always rebuilt from sources
 - [ ] Ingest Census 2011 and City of Cape Town data; send ownership data requests
 - [ ] Publish the first real city-wide ranking and the Masiphumelele profile
 - [ ] Plain-language explainers and isiXhosa / Afrikaans translations
-- [ ] Shareable links and printable profiles for each area
+- [x] Shareable links, printable profiles and a city comparison for each area
 - [ ] What owners can do with the land: zoning and development rights per area
 - [ ] Extend beyond Cape Town to other municipalities
 

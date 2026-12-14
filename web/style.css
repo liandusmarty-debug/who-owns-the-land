@@ -52,9 +52,11 @@ h1 { font-size: 1.2rem; margin: 0; }
   width: 360px; overflow-y: auto; padding: 16px; background: var(--surface); border-left: 1px solid var(--line);
 }
 @media (max-width: 760px) {
-  .layout { flex-direction: column; }
+  /* phones: the page scrolls as a whole, so the profile below the map gets full height (not a squeezed inner scroller) */
+  html, body { height: auto; }
+  .layout { flex: none; flex-direction: column; }
   #map { flex: none; height: 55vh; }
-  .panel { width: auto; border-left: 0; border-top: 1px solid var(--line); }
+  .panel { width: auto; overflow: visible; border-left: 0; border-top: 1px solid var(--line); }
   #search { width: 100%; }
   .controls { width: 100%; }
 }
@@ -72,7 +74,7 @@ h1 { font-size: 1.2rem; margin: 0; }
 .kpi b { display: block; font-size: 1.15rem; }
 .kpi span { color: var(--muted); font-size: .8rem; }
 .row { display: grid; grid-template-columns: 1fr 48px; gap: 2px 8px; align-items: center; font-size: .86rem; margin: 6px 0; }
-.track { grid-column: 1 / -1; height: 6px; background: var(--bg); border-radius: 3px; overflow: hidden; }
+.track { grid-column: 1 / -1; position: relative; height: 6px; background: var(--bg); border-radius: 3px; overflow: hidden; }
 .fill { height: 100%; background: var(--accent); }
 .row .v { text-align: right; font-variant-numeric: tabular-nums; }
 .stack { display: flex; height: 16px; border-radius: 4px; overflow: hidden; margin: 6px 0 8px; background: var(--bg); }
@@ -80,3 +82,39 @@ h1 { font-size: 1.2rem; margin: 0; }
 .about summary { cursor: pointer; font-weight: 600; }
 .about ul { padding-left: 18px; }
 .leaflet-container { font: inherit; background: var(--bg); }
+
+/* compare to city: median marker on each bar */
+.city { position: absolute; top: -1px; bottom: -1px; width: 2px; margin-left: -1px; background: var(--text); }
+.cmp { grid-column: 1 / -1; color: var(--muted); font-size: .75rem; }
+.key { font-size: .8rem; display: flex; align-items: center; gap: 6px; margin: 0 0 4px; }
+.keyfill { display: inline-block; width: 14px; height: 6px; border-radius: 3px; background: var(--accent); }
+.keycity { display: inline-block; width: 2px; height: 12px; background: var(--text); margin-left: 8px; }
+
+/* share and print */
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; }
+.actions button {
+  font: inherit; font-size: .86rem; min-height: 36px; padding: 6px 12px; cursor: pointer;
+  border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--text);
+}
+.actions button:hover { border-color: var(--accent); }
+.toast { color: var(--accent); font-size: .86rem; }
+.print-only { display: none; }
+
+/* print: one clean profile page, no map or controls (saves ink and works on any printer) */
+@media print {
+  :root { --bg: #f2f1ec; --surface: #fff; --text: #000; --muted: #444; --line: #ccc; color-scheme: light; }
+  body { display: block; background: #fff; font-size: 11pt; }
+  .controls, .banner:empty, #map, #legend, .no-print { display: none !important; }
+  .bar { border: 0; padding: 0 0 8px; }
+  .layout { display: block; }
+  .panel { width: auto; border: 0; padding: 0; overflow: visible; }
+  .detail { border-top: 2px solid #000; }
+  .detail h2.title { font-size: 1.4rem; }
+  .row, .kpis, .stack { break-inside: avoid; }
+  .track, .fill, .stack span, .sw, .city, .kpi { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .about { break-before: auto; }
+  .about > summary { list-style: none; }
+  .about > summary::-webkit-details-marker { display: none; }
+  .print-only { display: block; }
+  .print-src { margin-top: 14px; font-size: 9pt; color: var(--muted); word-break: break-all; }
+}
