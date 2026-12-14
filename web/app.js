@@ -13,6 +13,30 @@
   const ownerLabel = (o) => (META.owner_labels && META.owner_labels[o]) || o;
   const fmt = (n, d = 0) => (n == null ? "—" : Number(n).toLocaleString("en-ZA", { maximumFractionDigits: d }));
 
+  // City-wide median of each indicator over areas that are shown (not suppressed), for "compare to city".
+  const median = (xs) => {
+    const v = xs.filter((x) => x != null).sort((a, b) => a - b);
+    if (!v.length) return null;
+    const m = v.length >> 1;
+    return v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2;
+  };
+  const CITY = META.indicators.map((_, i) => median(DATA.features.map((f) => (f.properties.z ? null : f.properties.i[i]))));
+
+  // Shareable links: #sal=<code>[&view=own]. Hash-based so it works on file:// and any static host.
+  const Link = {
+    read() {
+      const h = new URLSearchParams(location.hash.slice(1));
+      return { sal: h.get("sal"), mode: h.get("view") === "own" ? "own" : "dep" };
+    },
+    write(sal, mode) {
+      const h = new URLSearchParams();
+      if (sal) h.set("sal", sal);
+      if (mode === "own") h.set("view", "own");
+      const hash = h.toString();
+      history.replaceState(null, "", hash ? "#" + hash : location.pathname + location.search);
+    },
+  };
+
   class Palette {
     constructor() { this.refresh(); }
     refresh() {
@@ -43,26 +67,51 @@
     show(p) {
       const sup = p.z === 1;
       const bars = META.indicators.map((label, i) => {
-        const v = p.i[i];
+        const v = p.i[i], c = CITY[i];
+        const mark = c == null ? "" : `<div class="city" style="left:${c}%" title="City median ${c.toFixed(0)}%"></div>`;
         return `<div class="row"><span>${esc(label)}</span><span class="v">${v == null ? "—" : v.toFixed(0) + "%"}</span>
-          <div class="track"><div class="fill" style="width:${v ?? 0}%"></div></div></div>`;
+          <div class="track"><div class="fill" style="width:${v ?? 0}%"></div>${mark}</div>
+          ${c == null ? "" : `<span class="cmp">City median ${c.toFixed(0)}%</span>`}</div>`;
       }).join("");
       const stack = META.owners.map((o, i) => p.o[i] > 0
         ? `<span title="${esc(ownerLabel(o))} ${p.o[i]}%" style="width:${p.o[i]}%;background:${this.palette.owner[i]}"></span>` : "").join("");
       const ownRows = META.owners.map((o, i) => p.o[i] > 0.5
         ? `<li><span class="sw" style="background:${this.palette.owner[i]}"></span>${esc(ownerLabel(o))} — ${p.o[i].toFixed(0)}%</li>` : "").join("");
       this.el.innerHTML = `
-        <h2>${esc(p.s || p.b || p.w || "Small area")}</h2>
+        <div class="actions no-print">
+          <button type="button" data-act="share">Share link</button>
+          <button type="button" data-act="print">Print profile</button>
+          <span class="toast" role="status"></span>
+        </div>
+        <h2 class="title">${esc(p.s || p.b || p.w || "Small area")}</h2>
         <p class="sub">${[p.m, p.b && p.b !== p.s ? p.b + " suburb" : null, p.w, "Small area " + p.c].filter(Boolean).map(esc).join(" · ")}</p>
         ${sup ? `<p class="hint">Fewer households live here than our privacy threshold, so living-condition figures are hidden.</p>` : `
         <div class="kpis">
           <div class="kpi"><b>${fmt(p.r)} <small>of ${fmt(META.ranked)}</small></b><span>Rank (1 = most deprived)</span></div>
           <div class="kpi"><b>${fmt(p.h)}</b><span>Households</span></div>
         </div>
-        <h2>Living conditions</h2>${bars}`}
+        <h2>Living conditions</h2>
+        <p class="hint key"><span class="keyfill"></span> this area <span class="keycity"></span> city median</p>${bars}`}
         <h2 style="margin-top:14px">Who owns the land here</h2>
         <div class="stack">${stack}</div>
-        <ul class="legend" style="list-style:none;padding:0;margin:0">${ownRows}</ul>`;
+        <ul class="legend" style="list-style:none;padding:0;margin:0">${ownRows}</ul>
+        <p class="print-only print-src">View online: ${esc(location.href)}</p>`;
+      this.el.querySelector('[data-act="share"]').addEventListener("click", () => this.share(p));
+      this.el.querySelector('[data-act="print"]').addEventListener("click", () => window.print());
+    }
+
+    async share(p) {
+      const url = location.href, title = `${p.s || p.b || "Small area " + p.c}: Who Owns the Land?`;
+      const toast = this.el.querySelector(".toast");
+      const say = (t) => { toast.textContent = t; setTimeout(() => { toast.textContent = ""; }, 4000); };
+      try {
+        if (navigator.share && /^https?:/.test(location.protocol)) { await navigator.share({ title, url }); return; }
+        await navigator.clipboard.writeText(url);
+        say("Link copied");
+      } catch (e) {
+        if (e && e.name === "AbortError") return; // user closed the share sheet
+        window.prompt("Copy this link:", url); // old browsers, or clipboard blocked on file://
+      }
     }
   }
 
@@ -81,8 +130,21 @@
         style: (f) => this.style(f),
         onEachFeature: (f, l) => l.on("click", () => this.select(l)),
       }).addTo(this.map);
+      this.byCode = new Map();
+      this.layer.eachLayer((l) => this.byCode.set(String(l.feature.properties.c), l));
       this.map.fitBounds(this.layer.getBounds(), { padding: [10, 10] });
       this.legend.render(this.mode);
+    }
+
+    sync() { Link.write(this.selected && this.selected.feature.properties.c, this.mode); }
+
+    // Open the area named in the URL, if any. Returns true when it found one.
+    open(code, zoom = true) {
+      const l = code && this.byCode.get(String(code));
+      if (!l) return false;
+      if (zoom) this.map.fitBounds(l.getBounds(), { maxZoom: 16, padding: [40, 40] });
+      this.select(l);
+      return true;
     }
 
     addBasemap() {
@@ -103,6 +165,8 @@
       this.layer.setStyle((f) => this.style(f));
       if (this.selected) this.highlight(this.selected);
       this.legend.render(mode);
+      document.querySelectorAll(".seg button").forEach((x) => x.setAttribute("aria-checked", String(x.dataset.mode === mode)));
+      this.sync();
     }
 
     highlight(l) { l.setStyle({ weight: 2.5, color: css("--text") }); l.bringToFront(); }
@@ -112,6 +176,8 @@
       this.selected = l;
       this.highlight(l);
       this.detail.show(l.feature.properties);
+      this.sync();
+      document.title = `${l.feature.properties.s || l.feature.properties.b || "Small area " + l.feature.properties.c}: Who Owns the Land?`;
     }
 
     find(query) {
@@ -133,10 +199,22 @@
   // ---- wire up ------------------------------------------------------------
   const view = new MapView();
 
-  document.querySelectorAll(".seg button").forEach((b) => b.addEventListener("click", () => {
-    document.querySelectorAll(".seg button").forEach((x) => x.setAttribute("aria-checked", String(x === b)));
-    view.setMode(b.dataset.mode);
-  }));
+  document.querySelectorAll(".seg button").forEach((b) => b.addEventListener("click", () => view.setMode(b.dataset.mode)));
+
+  const fromLink = () => {
+    const { sal, mode } = Link.read();
+    if (mode !== view.mode) view.setMode(mode);
+    return view.open(sal);
+  };
+  // On phones the profile sits below the map: someone arriving from a shared link should land on it.
+  if (fromLink() && matchMedia("(max-width: 760px)").matches) document.getElementById("detail").scrollIntoView();
+  window.addEventListener("hashchange", fromLink);
+
+  // A printed profile should always carry the method and caveats, so expand "About this data" while printing.
+  const about = document.querySelector(".about");
+  let aboutWasOpen = false;
+  window.addEventListener("beforeprint", () => { aboutWasOpen = about.open; about.open = true; });
+  window.addEventListener("afterprint", () => { about.open = aboutWasOpen; });
 
   const names = new Set();
   DATA.features.forEach((f) => { ["s", "b", "m", "w"].forEach((k) => { if (f.properties[k]) names.add(f.properties[k]); }); });
